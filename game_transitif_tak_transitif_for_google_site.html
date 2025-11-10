@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Permainan: Transitif vs Tak Transitif</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--muted:#94a3b8;--success:#10b981;--danger:#ef4444}
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    body{margin:0;background:linear-gradient(180deg,#071126 0%, #081827 100%);color:#e6eef8;padding:18px}
+    .wrap{max-width:980px;margin:18px auto;padding:18px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;box-shadow:0 6px 30px rgba(2,6,23,0.6)}
+    header{display:flex;gap:12px;align-items:center}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:6px 0 16px;color:var(--muted)}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+    button,select{background:var(--card);border:1px solid rgba(255,255,255,0.03);color:inherit;padding:8px 12px;border-radius:10px;cursor:pointer}
+    .panel{display:grid;grid-template-columns:1fr;gap:12px}
+    .card{background:rgba(255,255,255,0.02);padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
+    .flex{display:flex;gap:10px;align-items:center}
+    .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .bucket{min-height:120px;padding:10px;border:2px dashed rgba(255,255,255,0.04);border-radius:8px}
+    .item{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:8px 10px;border-radius:8px;margin:6px 0;cursor:grab;border:1px solid rgba(255,255,255,0.02)}
+    .hint{color:var(--muted);font-size:13px}
+    .result{padding:10px;border-radius:8px;margin-top:8px}
+    .result.good{background:linear-gradient(90deg, rgba(16,185,129,0.12), rgba(6,182,212,0.04));border:1px solid rgba(16,185,129,0.12);color:var(--success)}
+    .result.bad{background:linear-gradient(90deg, rgba(239,68,68,0.08), rgba(6,182,212,0.02));border:1px solid rgba(239,68,68,0.06);color:var(--danger)}
+    input[type=text]{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--muted);font-size:13px}
+    .small{font-size:13px;color:var(--muted)}
+    .star{color:gold}
+    @media(max-width:760px){.cols{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 24 24'><rect rx='6' width='24' height='24' fill='%2306b6d4'/><text x='50%' y='55%' font-size='12' text-anchor='middle' fill='white' font-family='sans-serif'>AI</text></svg>" alt="logo" style="width:44px;height:44px;border-radius:8px;"/>
+      <div>
+        <h1>Permainan: Transitif vs Tak Transitif (Boleh embed ke Google Site)</h1>
+        <p class="lead">3 tahap: Senang (drag & drop), Sederhana (bina ayat), Susah (taip & semak). Auto-grader terbina — tiada API diperlukan. Boleh sambung ke LLM jika mahu.</p>
+      </div>
+    </header>
+
+    <div class="controls">
+      <label class="small">Tahap:</label>
+      <select id="levelSelect">
+        <option value="easy">Senang</option>
+        <option value="medium">Sederhana</option>
+        <option value="hard">Susah</option>
+      </select>
+      <button id="resetBtn">Mula Semula</button>
+      <button id="hintBtn">Tunjuk Contoh</button>
+    </div>
+
+    <div class="panel">
+
+      <!-- EASY -->
+      <div id="easyPanel" class="card" style="display:block">
+        <h3>Senang — Seret Ayat ke Kategori</h3>
+        <p class="hint">Seret setiap ayat ke kategori yang betul. Sistem akan periksa sama ada ayat itu mempunyai objek.</p>
+        <div class="cols">
+          <div>
+            <div id="itemsContainer"></div>
+          </div>
+          <div>
+            <div style="display:flex;gap:8px;margin-bottom:8px"><div class="card" style="flex:1;text-align:center">Transitif</div><div class="card" style="flex:1;text-align:center">Tak Transitif</div></div>
+            <div class="cols" style="grid-template-columns:1fr 1fr">
+              <div id="bucketTransitif" class="bucket"></div>
+              <div id="bucketTak" class="bucket"></div>
+            </div>
+          </div>
+        </div>
+        <div id="easyFeedback" class="result" style="display:none"></div>
+      </div>
+
+      <!-- MEDIUM -->
+      <div id="mediumPanel" class="card" style="display:none">
+        <h3>Sederhana — Bina Ayat Transitif</h3>
+        <p class="hint">Anda diberi kata kerja. Tulis satu ayat <strong>transitif</strong> menggunakan kata kerja itu (pastikan ada objek).</p>
+        <div class="flex" style="gap:12px;margin-top:8px">
+          <div class="card" style="flex:0 0 180px">
+            Kata kerja (pilih):
+            <select id="verbSelect"></select>
+          </div>
+          <div style="flex:1">
+            <input id="sentenceInput" type="text" placeholder="Contoh: Cikgu menulis surat kepada ibu." />
+          </div>
+          <div><button id="checkMedium">Semak</button></div>
+        </div>
+        <div id="mediumFeedback" class="result" style="display:none"></div>
+      </div>
+
+      <!-- HARD -->
+      <div id="hardPanel" class="card" style="display:none">
+        <h3>Susah — Tulis Ayat Mengikut Arahan</h3>
+        <p class="hint">AI-style check: Minta pelajar ikut arahan (contoh: "Bina ayat tak transitif menggunakan kata kerja 'bermain'"). Sistem beri maklum balas dan pembetulan.</p>
+        <div style="margin-top:8px">
+          <label class="small">Arahan contoh:</label>
+          <select id="hardPromptSelect">
+            <option value="make_intransitive">Bina ayat tak transitif</option>
+            <option value="make_transitive">Bina ayat transitif</option>
+            <option value="use_affix">Gunakan imbuhan tertentu (contoh: meN-)</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input id="hardVerb" type="text" placeholder="Kata kerja — contoh: bermain" />
+          <input id="hardAnswer" type="text" placeholder="Tulis ayat mengikut arahan" />
+          <button id="checkHard">Semak</button>
+        </div>
+        <div id="hardFeedback" class="result" style="display:none"></div>
+      </div>
+
+    </div>
+
+    <div class="footer">
+      <div class="small">🔧 Local grader: rule-based + heuristik (boleh sambung ke LLM jika perlukan).</div>
+      <div class="small">Cara embed: upload file ini ke hosting atau Google Drive + embed as iframe dalam Google Site.</div>
+    </div>
+
+  </div>
+
+  <script>
+    // --- Data ---
+    const easySentences = [
+      'Ibu membasuh baju.',
+      'Adik berlari di padang.',
+      'Ali makan nasi.',
+      'Mereka tertawa.',
+      'Cikgu menulis nota.',
+      'Burung terbang tinggi.'
+    ];
+
+    const verbsMedium = ['menulis','membaca','menendang','memasak','membasuh','membeli'];
+
+    // --- Helpers: simple POS-ish checks & heuristics ---
+    function normalize(s){ return s.trim().replace(/[\s]+/g,' ').replace(/\s+\./,'').replace(/\s+,/,'').replace(/[\u200B-\u200D\uFEFF]/g,''); }
+
+    // detect affix (very naive)
+    function detectAffix(verb){
+      const affixes = ['men','mem','meng','meny','ber','di','ter','se','ke'];
+      const v = verb.toLowerCase();
+      for(const a of affixes){ if(v.startsWith(a)) return a; }
+      return null;
+    }
+
+    // Very simple: check if sentence has a noun right after verb. We'll look for pattern: <verb> <noun>
+    // This is heuristic and works for many simple Malay sentences used here.
+    function ruleBasedCheck(sentence){
+      const s = normalize(sentence);
+      // remove punctuation for tokenization
+      const tokens = s.replace(/[.?!,]/g,'').split(' ');
+      // find first verb-like token from our verbs list (including with imbuhan)
+      // fallback: assume second token in sentence is verb in S V O language if sentence length >2
+      if(tokens.length < 2) return {verdict:'tak_transitif', confidence:0.5, reason:'Ayat terlalu ringkas.'};
+
+      // try to find a verb position
+      let verbIdx = -1;
+      for(let i=0;i<tokens.length;i++){
+        // crude: check common verb prefixes or exact verbs
+        if(/^(me|mem|men|meng|meny|ber|di|ter)/.test(tokens[i]) || verbsMedium.includes(tokens[i])){ verbIdx = i; break; }
+      }
+      if(verbIdx === -1) verbIdx = 1; // assume token 1
+
+      const possibleObject = tokens[verbIdx+1] || null;
+      if(!possibleObject) return {verdict:'tak_transitif', confidence:0.6, reason:'Tiada kata selepas kata kerja.'};
+
+      // Heuristic: if the next token is a pronoun or preposition, might not be object
+      const prepositions = ['di','ke','dengan','kepada','oleh','untuk'];
+      if(prepositions.includes(possibleObject.toLowerCase())){
+        return {verdict:'tak_transitif', confidence:0.6, reason:'Kata selepas kata kerja ialah kata sendi / preposisi, bukan objek.'}
+      }
+
+      // if next word longer than 1 char and not a common function word -> treat as object
+      const functionWords = ['yang','untuk','dan','atau','dengan','kepada','oleh','di','ke','pada','ke','sebagai'];
+      if(possibleObject.length>1 && !functionWords.includes(possibleObject.toLowerCase())){
+        return {verdict:'transitif', confidence:0.9, reason:`Ditemui perkataan '${possibleObject}' selepas kata kerja — dianggap objek.` , highlights:{verb:tokens[verbIdx], object:possibleObject}};
+      }
+      return {verdict:'uncertain', confidence:0.5, reason:'Keputusan tidak pasti.'};
+    }
+
+    // --- EASY: drag/drop ---
+    const itemsContainer = document.getElementById('itemsContainer');
+    const bucketT = document.getElementById('bucketTransitif');
+    const bucketNT = document.getElementById('bucketTak');
+
+    function renderEasy(){
+      itemsContainer.innerHTML=''; bucketT.innerHTML=''; bucketNT.innerHTML='';
+      const shuffled = easySentences.sort(()=>Math.random()-0.5);
+      shuffled.forEach((s,idx)=>{
+        const div = document.createElement('div'); div.className='item'; div.draggable=true; div.textContent = s; div.id='item-'+idx;
+        div.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain',div.id); });
+        itemsContainer.appendChild(div);
+      });
+
+      [bucketT,bucketNT].forEach(b=>{
+        b.addEventListener('dragover',e=>e.preventDefault());
+        b.addEventListener('drop',e=>{
+          e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); const el = document.getElementById(id); if(el) b.appendChild(el);
+          evaluateEasy();
+        });
+      });
+    }
+
+    function evaluateEasy(){
+      const placed = [...bucketT.querySelectorAll('.item'), ...bucketNT.querySelectorAll('.item')];
+      if(placed.length === 0) return;
+      let correct=0, total=0; let feedbacks=[];
+      [...document.querySelectorAll('.item')].forEach(it=>{
+        total++;
+        const sentence = it.textContent;
+        const res = ruleBasedCheck(sentence);
+        const isT = res.verdict === 'transitif';
+        const inT = !!(it.parentElement === bucketT);
+        const ok = (isT && inT) || (!isT && !inT);
+        if(ok) correct++;
+        feedbacks.push({sentence, expected:res.verdict, placed: inT ? 'transitif' : 'tak_transitif', ok});
+      });
+
+      const fb = document.getElementById('easyFeedback');
+      fb.style.display='block';
+      if(correct === total) { fb.className='result good'; fb.textContent = `Hebat! Semua betul — ${correct}/${total}.` }
+      else { fb.className='result bad'; fb.innerHTML = `Keputusan: ${correct}/${total} betul. <br/><small class="hint">Periksa ayat yang salah dan cuba lagi.</small>` }
+    }
+
+    // --- MEDIUM: build sentence ---
+    const verbSelect = document.getElementById('verbSelect');
+    const sentenceInput = document.getElementById('sentenceInput');
+    const mediumFeedback = document.getElementById('mediumFeedback');
+
+    function populateVerbs(){ verbSelect.innerHTML=''; verbsMedium.forEach(v=>{ const o=document.createElement('option'); o.value=v; o.textContent=v; verbSelect.appendChild(o); }); }
+
+    document.getElementById('checkMedium').addEventListener('click',()=>{
+      const s = sentenceInput.value || '';
+      const chosenVerb = verbSelect.value;
+      // quick check: does sentence include chosen verb?
+      if(!s.toLowerCase().includes(chosenVerb)){
+        mediumFeedback.style.display='block'; mediumFeedback.className='result bad'; mediumFeedback.innerHTML = `Ayat mesti gunakan kata kerja <strong>${chosenVerb}</strong>. Contoh: "Cikgu ${chosenVerb} surat."`;
+        return;
+      }
+      const res = ruleBasedCheck(s);
+      mediumFeedback.style.display='block';
+      if(res.verdict === 'transitif' && res.confidence > 0.7){ mediumFeedback.className='result good'; mediumFeedback.innerHTML = `Betul — ayat transitif. ${res.reason}`; }
+      else { mediumFeedback.className='result bad'; mediumFeedback.innerHTML = `Tidak cukup / tiada objek yang jelas. ${res.reason} <br/>Cadangan pembetulan: ${res.highlights && res.highlights.verb ? 'Contoh: '+res.highlights.verb + ' objek' : 'Cuba tambah objek, contohnya "${chosenVerb} buku".'}` }
+    });
+
+    // --- HARD: instruction-based checking ---
+    const hardPromptSelect = document.getElementById('hardPromptSelect');
+    const hardVerb = document.getElementById('hardVerb');
+    const hardAnswer = document.getElementById('hardAnswer');
+    const hardFeedback = document.getElementById('hardFeedback');
+
+    document.getElementById('checkHard').addEventListener('click',()=>{
+      const instr = hardPromptSelect.value; const verb = hardVerb.value.trim(); const ans = hardAnswer.value.trim();
+      if(!verb || !ans){ hardFeedback.style.display='block'; hardFeedback.className='result bad'; hardFeedback.textContent='Sila masukkan kata kerja dan ayat.'; return; }
+      const res = ruleBasedCheck(ans);
+      hardFeedback.style.display='block';
+      if(instr === 'make_intransitive'){
+        if(res.verdict === 'tak_transitif' || res.verdict === 'uncertain') { hardFeedback.className='result good'; hardFeedback.innerHTML=`Baik! Ayat tampak tak transitif. ${res.reason}` }
+        else { hardFeedback.className='result bad'; hardFeedback.innerHTML=`Ayat nampak transitif. Cuba tukar supaya tiada objek. Contoh: "${verb} di padang."` }
+      } else if(instr === 'make_transitive'){
+        if(res.verdict === 'transitif') { hardFeedback.className='result good'; hardFeedback.innerHTML=`Bagus! Ayat transitif — ${res.reason}` }
+        else { hardFeedback.className='result bad'; hardFeedback.innerHTML=`Ayat belum ada objek yang jelas. Cadangan: tambah objek, contoh "${verb} bola".` }
+      } else if(instr === 'use_affix'){
+        const aff = detectAffix(verb) || 'tiada';
+        let ok = ans.includes(verb) || ans.includes(verb.replace(/^me|mem|men|meng/,''));
+        if(ok){ hardFeedback.className='result good'; hardFeedback.innerHTML=`Ayat mengandungi kata kerja. Dikesan imbuhan: ${aff}. ${res.reason}` }
+        else { hardFeedback.className='result bad'; hardFeedback.innerHTML=`Ayat tidak memasukkan kata kerja yang diminta. Pastikan gunakan kata kerja '${verb}'.` }
+      }
+    });
+
+    // --- UI wiring ---
+    const levelSelect = document.getElementById('levelSelect');
+    function showLevel(l){ document.getElementById('easyPanel').style.display = l==='easy' ? 'block' : 'none'; document.getElementById('mediumPanel').style.display = l==='medium' ? 'block' : 'none'; document.getElementById('hardPanel').style.display = l==='hard' ? 'block' : 'none'; }
+    levelSelect.addEventListener('change',e=> showLevel(e.target.value));
+
+    document.getElementById('resetBtn').addEventListener('click',()=>{ init(); });
+    document.getElementById('hintBtn').addEventListener('click',()=>{
+      const lvl = levelSelect.value;
+      if(lvl==='easy') alert('Contoh transitif: "Ibu membasuh baju." (ada objek "baju").\nContoh tak transitif: "Adik berlari di padang."');
+      if(lvl==='medium') alert('Pastikan ayat menggunakan kata kerja yang dipilih dan mempunyai objek, contohnya: "Cikgu menulis surat."');
+      if(lvl==='hard') alert('Ikut arahan: jika minta ayat tak transitif, jangan masukkan objek selepas kata kerja.');
+    });
+
+    function init(){ renderEasy(); populateVerbs(); sentenceInput.value=''; mediumFeedback.style.display='none'; hardFeedback.style.display='none'; document.getElementById('easyFeedback').style.display='none'; hardVerb.value=''; hardAnswer.value=''; levelSelect.value='easy'; showLevel('easy'); }
+
+    init();
+
+    // --- Optional: expose a simple grader endpoint for external LLM usage ---
+    // window.llmGrade = async function(sentence, mode='transitivity'){
+    //   // Example fetch - implement your own backend or call OpenAI from server side.
+    //   // return fetch('/grade',{method:'POST',body:JSON.stringify({sentence,mode})}).then(r=>r.json());
+    // }
+
+  </script>
+</body>
+</html>
